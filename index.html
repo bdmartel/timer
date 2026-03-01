@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visual Timer — Connection Hour</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --opening: #E8A87C;
+    --opening-bg: #FFF5EE;
+    --opening-glow: rgba(232, 168, 124, 0.3);
+    --middle: #85CDCA;
+    --middle-bg: #F0FFFE;
+    --middle-glow: rgba(133, 205, 202, 0.3);
+    --closing: #D4A5D0;
+    --closing-bg: #FDF5FC;
+    --closing-glow: rgba(212, 165, 208, 0.3);
+    --text: #2D2D3A;
+    --text-light: #6B6B7B;
+    --bg: #FAFAFA;
+    --card: #FFFFFF;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem;
+  }
+
+  h1 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    margin-bottom: 0.3rem;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle {
+    color: var(--text-light);
+    font-size: 0.9rem;
+    font-weight: 300;
+    margin-bottom: 2rem;
+  }
+
+  /* ── Progress bar ── */
+  .progress-track {
+    width: 100%;
+    max-width: 600px;
+    height: 10px;
+    background: #E8E8EE;
+    border-radius: 99px;
+    overflow: hidden;
+    margin-bottom: 2rem;
+    display: flex;
+  }
+
+  .progress-seg {
+    height: 100%;
+    transition: width 0.4s ease;
+  }
+  .progress-seg.seg-opening { background: var(--opening); }
+  .progress-seg.seg-middle  { background: var(--middle);  }
+  .progress-seg.seg-closing { background: var(--closing); }
+
+  /* ── Timer display ── */
+  .timer-container {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    margin-bottom: 1.5rem;
+  }
+
+  .timer-ring {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .timer-ring-bg {
+    fill: none;
+    stroke: #E8E8EE;
+    stroke-width: 8;
+  }
+
+  .timer-ring-fill {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.4s ease, stroke 0.6s ease;
+  }
+
+  .timer-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+
+  .timer-digits {
+    font-size: 2.8rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  .timer-label {
+    font-size: 0.75rem;
+    color: var(--text-light);
+    margin-top: 4px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── Buttons ── */
+  .controls {
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 2.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .btn {
+    border: none;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.65rem 1.6rem;
+    border-radius: 99px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    letter-spacing: 0.01em;
+  }
+
+  .btn:active { transform: scale(0.96); }
+
+  .btn-primary {
+    background: var(--text);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #1a1a28; }
+
+  .btn-secondary {
+    background: #E8E8EE;
+    color: var(--text);
+  }
+  .btn-secondary:hover { background: #DDDDE5; }
+
+  .btn-skip {
+    background: transparent;
+    color: var(--text-light);
+    border: 1.5px solid #D8D8E0;
+  }
+  .btn-skip:hover { border-color: #B0B0BE; color: var(--text); }
+
+  /* ── Sections ── */
+  .sections {
+    width: 100%;
+    max-width: 600px;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .section-card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 1.4rem 1.6rem;
+    border: 1.5px solid #E8E8EE;
+    transition: all 0.4s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .section-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 4px;
+    height: 100%;
+    border-radius: 4px 0 0 4px;
+    transition: background 0.4s ease;
+  }
+
+  .section-card.active {
+    border-color: transparent;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+  }
+
+  .section-card.active.phase-opening { background: var(--opening-bg); box-shadow: 0 4px 24px var(--opening-glow); }
+  .section-card.active.phase-opening::before { background: var(--opening); }
+
+  .section-card.active.phase-middle { background: var(--middle-bg); box-shadow: 0 4px 24px var(--middle-glow); }
+  .section-card.active.phase-middle::before { background: var(--middle); }
+
+  .section-card.active.phase-closing { background: var(--closing-bg); box-shadow: 0 4px 24px var(--closing-glow); }
+  .section-card.active.phase-closing::before { background: var(--closing); }
+
+  .section-card.completed {
+    opacity: 0.5;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.6rem;
+  }
+
+  .section-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .phase-opening .section-dot { background: var(--opening); }
+  .phase-middle  .section-dot { background: var(--middle);  }
+  .phase-closing .section-dot { background: var(--closing); }
+
+  .section-title {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .section-time {
+    font-size: 0.8rem;
+    color: var(--text-light);
+    margin-left: auto;
+    font-weight: 500;
+  }
+
+  .section-prompts {
+    list-style: none;
+    padding-left: 1.6rem;
+  }
+
+  .section-prompts li {
+    font-size: 0.85rem;
+    color: var(--text-light);
+    line-height: 1.7;
+    position: relative;
+    padding-left: 0.8rem;
+  }
+
+  .section-prompts li::before {
+    content: '—';
+    position: absolute;
+    left: -0.2rem;
+    color: #C8C8D0;
+  }
+
+  /* ── Completion ── */
+  .completion {
+    display: none;
+    text-align: center;
+    padding: 3rem 1rem;
+  }
+
+  .completion.show { display: block; }
+
+  .completion-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+  }
+
+  .completion h2 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+
+  .completion p {
+    color: var(--text-light);
+    font-size: 0.9rem;
+  }
+
+  /* ── Sound toggle ── */
+  .sound-toggle {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    background: var(--card);
+    border: 1.5px solid #E8E8EE;
+    border-radius: 99px;
+    padding: 0.4rem 0.8rem;
+    font-size: 0.75rem;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--text-light);
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 500px) {
+    body { padding: 1.5rem 0.8rem; }
+    h1 { font-size: 1.3rem; }
+    .timer-container { width: 180px; height: 180px; }
+    .timer-digits { font-size: 2.2rem; }
+    .section-card { padding: 1.1rem 1.2rem; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Connection Hour</h1>
+<p class="subtitle">A guided hour for meaningful conversation</p>
+
+<div class="progress-track">
+  <div class="progress-seg seg-opening" id="prog-opening" style="width:0%"></div>
+  <div class="progress-seg seg-middle"  id="prog-middle"  style="width:0%"></div>
+  <div class="progress-seg seg-closing" id="prog-closing" style="width:0%"></div>
+</div>
+
+<div class="timer-container">
+  <svg class="timer-ring" viewBox="0 0 220 220">
+    <circle class="timer-ring-bg" cx="110" cy="110" r="100"/>
+    <circle class="timer-ring-fill" id="ring-fill" cx="110" cy="110" r="100"
+      stroke-dasharray="628.318" stroke-dashoffset="0"/>
+  </svg>
+  <div class="timer-text">
+    <div class="timer-digits" id="digits">60:00</div>
+    <div class="timer-label" id="phase-label">Ready</div>
+  </div>
+</div>
+
+<div class="controls" id="controls">
+  <button class="btn btn-primary" id="btn-start">Start</button>
+  <button class="btn btn-secondary" id="btn-pause" style="display:none">Pause</button>
+  <button class="btn btn-skip" id="btn-skip" style="display:none">Skip Section</button>
+  <button class="btn btn-secondary" id="btn-reset" style="display:none">Reset</button>
+</div>
+
+<div class="sections" id="sections">
+  <!-- Opening -->
+  <div class="section-card phase-opening" id="card-0">
+    <div class="section-header">
+      <span class="section-dot"></span>
+      <span class="section-title">Opening</span>
+      <span class="section-time">15 min</span>
+    </div>
+    <ul class="section-prompts">
+      <li>Take turns sharing at least 2 of each:</li>
+      <li>How we are compatible</li>
+      <li>A fond memory</li>
+      <li>Why we love each other</li>
+    </ul>
+  </div>
+  <!-- Middle -->
+  <div class="section-card phase-middle" id="card-1">
+    <div class="section-header">
+      <span class="section-dot"></span>
+      <span class="section-title">Middle</span>
+      <span class="section-time">30 min</span>
+    </div>
+    <ul class="section-prompts">
+      <li>Share individual values (3–5)</li>
+      <li>Share relationship values (3–5)</li>
+      <li>Gently share any important thoughts or concerns</li>
+      <li>Respond to each other kindly and thoughtfully</li>
+    </ul>
+  </div>
+  <!-- Closing -->
+  <div class="section-card phase-closing" id="card-2">
+    <div class="section-header">
+      <span class="section-dot"></span>
+      <span class="section-title">Closing</span>
+      <span class="section-time">15 min</span>
+    </div>
+    <ul class="section-prompts">
+      <li>Take turns sharing something grounding or appreciative</li>
+      <li>End on clarity and respect</li>
+    </ul>
+  </div>
+</div>
+
+<div class="completion" id="completion">
+  <div class="completion-icon">&#10084;&#65039;</div>
+  <h2>Hour Complete</h2>
+  <p>Thank you for showing up for each other.</p>
+  <br>
+  <button class="btn btn-primary" onclick="resetTimer()">Start Again</button>
+</div>
+
+<button class="sound-toggle" id="sound-toggle">&#128264; Sound On</button>
+
+<script>
+// ── Config ──
+const PHASES = [
+  { name: 'Opening', seconds: 15 * 60, color: '#E8A87C' },
+  { name: 'Middle',  seconds: 30 * 60, color: '#85CDCA' },
+  { name: 'Closing', seconds: 15 * 60, color: '#D4A5D0' },
+];
+const TOTAL = PHASES.reduce((s, p) => s + p.seconds, 0);
+const CIRCUMFERENCE = 2 * Math.PI * 100; // 628.318
+
+// ── State ──
+let currentPhase = 0;
+let phaseRemaining = PHASES[0].seconds;
+let totalElapsed = 0;
+let running = false;
+let intervalId = null;
+let soundOn = true;
+
+// ── DOM ──
+const $digits    = document.getElementById('digits');
+const $label     = document.getElementById('phase-label');
+const $ring      = document.getElementById('ring-fill');
+const $btnStart  = document.getElementById('btn-start');
+const $btnPause  = document.getElementById('btn-pause');
+const $btnSkip   = document.getElementById('btn-skip');
+const $btnReset  = document.getElementById('btn-reset');
+const $sections  = document.getElementById('sections');
+const $completion= document.getElementById('completion');
+const $soundBtn  = document.getElementById('sound-toggle');
+
+const $progSegs = [
+  document.getElementById('prog-opening'),
+  document.getElementById('prog-middle'),
+  document.getElementById('prog-closing'),
+];
+
+// ── Audio (simple beep via Web Audio API) ──
+let audioCtx;
+function beep(freq = 660, duration = 0.18, count = 1) {
+  if (!soundOn) return;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  for (let i = 0; i < count; i++) {
+    setTimeout(() => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }, i * 250);
+  }
+}
+
+// ── Render ──
+function fmt(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+
+function render() {
+  // Digits & label
+  $digits.textContent = fmt(phaseRemaining);
+  $label.textContent = running ? PHASES[currentPhase].name : (totalElapsed === 0 ? 'Ready' : (currentPhase >= PHASES.length ? 'Done' : 'Paused'));
+
+  // Ring
+  const phaseDur = PHASES[currentPhase] ? PHASES[currentPhase].seconds : 1;
+  const fraction = phaseRemaining / phaseDur;
+  $ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - fraction);
+  $ring.style.stroke = PHASES[currentPhase] ? PHASES[currentPhase].color : '#CCC';
+
+  // Cards
+  for (let i = 0; i < PHASES.length; i++) {
+    const card = document.getElementById(`card-${i}`);
+    card.classList.toggle('active', i === currentPhase && totalElapsed > 0);
+    card.classList.toggle('completed', i < currentPhase);
+  }
+
+  // Progress bar
+  let elapsed = 0;
+  for (let i = 0; i < PHASES.length; i++) {
+    if (i < currentPhase) {
+      elapsed += PHASES[i].seconds;
+      $progSegs[i].style.width = (PHASES[i].seconds / TOTAL * 100) + '%';
+    } else if (i === currentPhase) {
+      const used = PHASES[i].seconds - phaseRemaining;
+      $progSegs[i].style.width = (used / TOTAL * 100) + '%';
+    } else {
+      $progSegs[i].style.width = '0%';
+    }
+  }
+}
+
+// ── Tick ──
+function tick() {
+  if (phaseRemaining <= 0) {
+    // Move to next phase
+    currentPhase++;
+    if (currentPhase >= PHASES.length) {
+      stop();
+      $sections.style.display = 'none';
+      $completion.classList.add('show');
+      $btnPause.style.display = 'none';
+      $btnSkip.style.display = 'none';
+      $btnReset.style.display = 'none';
+      beep(880, 0.25, 3);
+      render();
+      return;
+    }
+    phaseRemaining = PHASES[currentPhase].seconds;
+    beep(720, 0.2, 2);
+    // Scroll card into view
+    document.getElementById(`card-${currentPhase}`).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } else {
+    phaseRemaining--;
+    totalElapsed++;
+    // Warning beep at 30s remaining
+    if (phaseRemaining === 30) beep(520, 0.12, 1);
+  }
+  render();
+}
+
+// ── Controls ──
+function start() {
+  if (running) return;
+  running = true;
+  intervalId = setInterval(tick, 1000);
+  $btnStart.style.display = 'none';
+  $btnPause.style.display = '';
+  $btnSkip.style.display = '';
+  $btnReset.style.display = '';
+  render();
+}
+
+function stop() {
+  running = false;
+  clearInterval(intervalId);
+  intervalId = null;
+}
+
+function pause() {
+  if (running) {
+    stop();
+    $btnPause.textContent = 'Resume';
+  } else {
+    running = true;
+    intervalId = setInterval(tick, 1000);
+    $btnPause.textContent = 'Pause';
+  }
+  render();
+}
+
+function skip() {
+  // Skip to next phase
+  totalElapsed += phaseRemaining;
+  phaseRemaining = 0;
+  tick();
+}
+
+function resetTimer() {
+  stop();
+  currentPhase = 0;
+  phaseRemaining = PHASES[0].seconds;
+  totalElapsed = 0;
+  $btnStart.style.display = '';
+  $btnPause.style.display = 'none';
+  $btnPause.textContent = 'Pause';
+  $btnSkip.style.display = 'none';
+  $btnReset.style.display = 'none';
+  $sections.style.display = '';
+  $completion.classList.remove('show');
+  render();
+}
+
+$btnStart.addEventListener('click', start);
+$btnPause.addEventListener('click', pause);
+$btnSkip.addEventListener('click', skip);
+$btnReset.addEventListener('click', resetTimer);
+
+$soundBtn.addEventListener('click', () => {
+  soundOn = !soundOn;
+  $soundBtn.innerHTML = soundOn ? '&#128264; Sound On' : '&#128263; Sound Off';
+});
+
+// Initial render
+render();
+</script>
+</body>
+</html>
